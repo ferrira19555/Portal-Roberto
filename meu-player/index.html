@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <meta name="theme-color" content="#101218">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Meu Player">
+  <title>Meu Player</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <header><div><h1>Meu Player</h1><p id="status" role="status" aria-live="polite">Carregando sua biblioteca…</p></div><div class="header-actions"><span id="connectionStatus" class="connection" role="status">Verificando…</span><button class="icon-button" id="installButton" hidden>Instalar</button></div></header>
+
+  <main>
+    <section class="view active" id="libraryView">
+      <div class="section-title"><h2>Biblioteca</h2><button data-go="importView">Importar músicas</button></div>
+      <label class="search"><span>Pesquisar</span><input id="searchInput" type="search" placeholder="Nome, artista ou álbum" autocomplete="off"></label>
+      <div class="toolbar"><button id="playAllButton">▶ Tocar tudo</button><button id="shuffleAllButton">🔀 Aleatório</button></div>
+      <div id="songList" class="list"></div>
+      <p id="emptyLibrary" class="empty">Nenhuma música importada.</p>
+    </section>
+
+    <section class="view" id="playlistsView">
+      <div class="section-title"><h2>Playlists</h2><button id="newPlaylistButton">Nova playlist</button></div>
+      <div id="playlistList" class="list"></div>
+      <p id="emptyPlaylists" class="empty">Crie uma playlist para organizar suas músicas.</p>
+    </section>
+
+    <section class="view" id="playerView">
+      <div class="cover" id="cover">♪</div>
+      <div class="now"><h2 id="nowTitle">Nada tocando</h2><p id="nowArtist">Escolha uma música na biblioteca.</p></div>
+      <input id="progress" class="range" type="range" min="0" max="1000" value="0" aria-label="Progresso">
+      <div class="times"><span id="elapsed">0:00</span><span id="duration">0:00</span></div>
+      <div class="transport"><button id="shuffleButton" aria-label="Aleatório">🔀</button><button id="previousButton" aria-label="Anterior">⏮</button><button id="playButton" class="primary-round" aria-label="Reproduzir">▶</button><button id="nextButton" aria-label="Próxima">⏭</button><button id="repeatButton" aria-label="Repetição">↻</button></div>
+      <label class="volume">Volume <input id="volume" type="range" min="0" max="1" step="0.05" value="1"></label>
+      <h3>Fila</h3><div id="queueList" class="list compact"></div>
+    </section>
+
+    <section class="view" id="importView">
+      <h2>Importar músicas</h2>
+      <div class="panel"><p>Escolha arquivos salvos no app Arquivos. Eles serão copiados para este aplicativo e continuarão disponíveis sem internet.</p><label class="big-import">IMPORTAR MÚSICAS<input id="fileInput" type="file" multiple accept="audio/mpeg,audio/mp4,audio/aac,audio/wav,audio/flac,.mp3,.m4a,.aac,.wav,.flac"></label><progress id="importProgress" value="0" max="1" hidden></progress><p id="importResult" class="hint"></p></div>
+      <div class="notice"><strong>Sobre o iPhone</strong><p>O recebimento pelo menu Compartilhar, o áudio com a tela bloqueada e os formatos aceitos variam conforme a versão do iOS. Se “Meu Player” não aparecer em Compartilhar, salve primeiro no app Arquivos e importe aqui.</p></div>
+    </section>
+
+    <section class="view" id="settingsView">
+      <h2>Configurações e Backup</h2>
+      <div class="panel"><h3>Armazenamento</h3><p id="storageInfo">Calculando…</p><button id="persistButton">Solicitar armazenamento persistente</button></div>
+      <div class="panel"><h3>Backup</h3><p>O backup inclui músicas, playlists e configurações. Arquivos grandes podem consumir bastante memória durante a exportação.</p><div class="toolbar"><button id="exportButton">Exportar backup</button><label class="button-label">Restaurar backup<input id="restoreInput" type="file" accept="application/json,.json"></label></div></div>
+      <div class="notice"><strong>Aviso importante</strong><p>O iOS pode remover dados de sites e PWAs em situações como pouco espaço, longos períodos sem uso ou limpeza manual. Mantenha um backup atualizado.</p></div>
+      <div class="panel"><h3>Instalação</h3><p id="offlineReadiness">Verificando se o aplicativo está pronto para funcionar sem internet…</p><p>No iPhone, abra este site no Safari, toque em Compartilhar e escolha “Adicionar à Tela de Início”.</p><p class="hint" id="appVersion"></p></div>
+    </section>
+  </main>
+
+  <nav aria-label="Navegação principal">
+    <button class="active" data-view="libraryView"><span>♫</span>Biblioteca</button><button data-view="playlistsView"><span>☷</span>Playlists</button><button data-view="playerView"><span>▶</span>Reprodutor</button><button data-view="importView"><span>＋</span>Importar</button><button data-view="settingsView"><span>⚙</span>Ajustes</button>
+  </nav>
+
+  <dialog id="songDialog"><form method="dialog"><h3 id="songDialogTitle">Música</h3><button value="play">Reproduzir</button><button value="playlist">Adicionar a playlist</button><button value="delete" class="danger">Excluir música</button><button value="cancel">Cancelar</button></form></dialog>
+  <dialog id="playlistDialog"><form method="dialog"><h3 id="playlistDialogTitle">Playlist</h3><button value="play">Reproduzir</button><button value="rename">Renomear</button><button value="add">Adicionar ou remover músicas</button><button value="order">Alterar ordem</button><button value="delete" class="danger">Excluir playlist</button><button value="cancel">Cancelar</button></form></dialog>
+  <dialog id="pickerDialog"><form method="dialog"><h3 id="pickerTitle">Selecionar</h3><div id="pickerContent" class="picker"></div><button value="save">Salvar</button><button value="cancel">Cancelar</button></form></dialog>
+  <audio id="audio" preload="metadata"></audio>
+  <script type="module" src="app.js"></script>
+</body>
+</html>
