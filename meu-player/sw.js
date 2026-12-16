@@ -1,4 +1,6 @@
-const CACHE = 'meu-player-shell-v2';
+const CACHE = 'meu-player-shell-v3';
+const scope = new URL(self.registration.scope);
+const entry = new URL('index.html', scope).href;
 const SHELL = [
   './',
   './index.html',
@@ -12,7 +14,8 @@ const SHELL = [
 ];
 
 self.addEventListener('install', (event) => {
-  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(SHELL)).then(() => self.skipWaiting()));
+  const assets = SHELL.map((path) => new URL(path, scope).href);
+  event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(assets)).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (event) => {
@@ -27,21 +30,14 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(receiveSharedFiles(event.request));
     return;
   }
-  if (event.request.method !== 'GET' || url.origin !== self.location.origin) return;
-  if (event.request.mode === 'navigate') {
-    event.respondWith(fetch(event.request).then((response) => {
-      const copy = response.clone();
-      caches.open(CACHE).then((cache) => cache.put('./index.html', copy));
-      return response;
-    }).catch(() => caches.match('./index.html')));
-    return;
-  }
-  event.respondWith(caches.match(event.request).then((cached) => {
-    const refreshed = fetch(event.request).then((response) => {
-      if (response.ok) caches.open(CACHE).then((cache) => cache.put(event.request, response.clone()));
-      return response;
-    });
-    return cached || refreshed;
+  if (event.request.method !== 'GET' || url.origin !== scope.origin ||
+      !url.pathname.startsWith(scope.pathname)) return;
+
+  const appEntry = url.pathname === scope.pathname || url.pathname === new URL(entry).pathname;
+  const key = appEntry ? entry : event.request;
+  event.respondWith(caches.open(CACHE).then(async (cache) => {
+    const cached = await cache.match(key);
+    return cached || fetch(event.request);
   }));
 });
 
