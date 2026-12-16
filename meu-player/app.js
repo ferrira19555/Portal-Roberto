@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.0';
+const APP_VERSION = '1.1.1';
 const DB_NAME = 'meu-player-db';
 const DB_VERSION = 1;
 const audio = document.querySelector('#audio');
@@ -144,7 +144,44 @@ function orderPlaylist(playlist) {
   const draw = () => { $('#pickerContent').replaceChildren(...playlist.songIds.map((songId, index) => { const song = state.songs.find((s) => s.id === songId); const row = document.createElement('div'); row.className = 'order-row'; const name = document.createElement('span'); name.textContent = `${index + 1}. ${song?.title || 'Música removida'}`; const up = document.createElement('button'); up.type = 'button'; up.textContent = '↑'; up.disabled = index === 0; up.onclick = () => { [playlist.songIds[index - 1], playlist.songIds[index]] = [playlist.songIds[index], playlist.songIds[index - 1]]; draw(); }; const down = document.createElement('button'); down.type = 'button'; down.textContent = '↓'; down.disabled = index === playlist.songIds.length - 1; down.onclick = () => { [playlist.songIds[index + 1], playlist.songIds[index]] = [playlist.songIds[index], playlist.songIds[index + 1]]; draw(); }; row.append(name, up, down); return row; })); };
   draw(); $('#pickerDialog').showModal();
 }
-async function savePicker() { const mode = $('#pickerDialog').dataset.mode; const selected = [...$('#pickerContent').querySelectorAll('input:checked')].map((x) => x.value); if (mode === 'playlists') { for (const p of state.playlists) { p.songIds = selected.includes(p.id) ? [...new Set([...p.songIds, state.selectedSong.id])] : p.songIds.filter((x) => x !== state.selectedSong.id); await put('playlists', p); } } else if (mode === 'songs') { state.selectedPlaylist.songIds = selected; await put('playlists', state.selectedPlaylist); } else if (mode === 'order') await put('playlists', state.selectedPlaylist); renderPlaylists(); }
+function removeSongsPicker(playlist) {
+  const dialog = $('#pickerDialog');
+  const content = $('#pickerContent');
+  $('#pickerTitle').textContent = `Remover de “${playlist.name}”`;
+  dialog.dataset.mode = 'remove';
+  const songs = new Map(state.songs.map(song => [song.id, song]));
+  content.replaceChildren(...playlist.songIds.map(songId => {
+    const label = document.createElement('label');
+    const checkbox = document.createElement('input');
+    checkbox.type = 'checkbox';
+    checkbox.value = songId;
+    label.append(checkbox, document.createTextNode(songs.get(songId)?.title || 'Faixa indisponível'));
+    return label;
+  }));
+  const hint = document.createElement('p');
+  hint.textContent = playlist.songIds.length
+    ? 'Marque as faixas que quer retirar e toque em Salvar.'
+    : 'Esta playlist está vazia.';
+  content.prepend(hint);
+  dialog.showModal();
+}
+
+async function removePlaylistSongs(playlist, songIds) {
+  const removed = new Set(songIds);
+  if (!removed.size) return;
+  const updated = { ...playlist, songIds: playlist.songIds.filter(id => !removed.has(id)) };
+  try {
+    await put('playlists', updated);
+    playlist.songIds = updated.songIds;
+    renderPlaylists();
+    status('Playlist atualizada');
+  } catch (error) {
+    console.error(error);
+    alert('Não foi possível atualizar a playlist. Tente novamente.');
+  }
+}
+
+async function savePicker() { const mode = $('#pickerDialog').dataset.mode; const selected = [...$('#pickerContent').querySelectorAll('input:checked')].map((x) => x.value); if (mode === 'remove') return removePlaylistSongs(state.selectedPlaylist, selected); if (mode === 'playlists') { for (const p of state.playlists) { p.songIds = selected.includes(p.id) ? [...new Set([...p.songIds, state.selectedSong.id])] : p.songIds.filter((x) => x !== state.selectedSong.id); await put('playlists', p); } } else if (mode === 'songs') { state.selectedPlaylist.songIds = selected; await put('playlists', state.selectedPlaylist); } else if (mode === 'order') await put('playlists', state.selectedPlaylist); renderPlaylists(); }
 
 async function exportBackup() {
   status('Preparando backup…'); const songs = state.songs.map((s) => ({ ...s, blob: undefined }));
@@ -171,7 +208,7 @@ function bindEvents() {
   audio.ontimeupdate = () => { $('#progress').value = audio.duration ? audio.currentTime / audio.duration * 1000 : 0; $('#elapsed').textContent = formatTime(audio.currentTime); savePlaybackSoon(); if ('mediaSession' in navigator && audio.duration) try { navigator.mediaSession.setPositionState({ duration: audio.duration, playbackRate: audio.playbackRate, position: Math.min(audio.currentTime, audio.duration) }); } catch {} }; audio.onplay = () => { $('#playButton').textContent = '⏸'; if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing'; }; audio.onpause = () => { $('#playButton').textContent = '▶'; savePlaybackSoon(); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'; }; audio.onended = () => next(true); audio.onerror = () => status('Este formato não pôde ser reproduzido neste aparelho.');
   $('#newPlaylistButton').onclick = async () => { const name = prompt('Nome da nova playlist:'); if (!safeText(name)) return; const p = { id: id(), name: safeText(name), songIds: [], createdAt: Date.now() }; state.playlists.push(p); await put('playlists', p); renderPlaylists(); };
   $('#songDialog').addEventListener('close', async () => { const action = $('#songDialog').returnValue; const song = state.selectedSong; if (action === 'play') playQueue([song.id]); if (action === 'playlist') { if (!state.playlists.length) return alert('Crie uma playlist primeiro.'); playlistPicker(song); } if (action === 'delete' && confirm(`Excluir “${song.title}” do aparelho?`)) { await remove('songs', song.id); state.songs = state.songs.filter((s) => s.id !== song.id); for (const p of state.playlists) { p.songIds = p.songIds.filter((x) => x !== song.id); await put('playlists', p); } renderSongs(); renderPlaylists(); } });
-  $('#playlistDialog').addEventListener('close', async () => { const action = $('#playlistDialog').returnValue; const p = state.selectedPlaylist; if (action === 'play') openPlaylist(p); if (action === 'add') songPicker(p); if (action === 'order') orderPlaylist(p); if (action === 'rename') { const name = prompt('Novo nome:', p.name); if (safeText(name)) { p.name = safeText(name); await put('playlists', p); renderPlaylists(); } } if (action === 'delete' && confirm(`Excluir a playlist “${p.name}”? As músicas serão mantidas.`)) { await remove('playlists', p.id); state.playlists = state.playlists.filter((x) => x.id !== p.id); renderPlaylists(); } });
+  $('#playlistDialog').addEventListener('close', async () => { const action = $('#playlistDialog').returnValue; const p = state.selectedPlaylist; if (action === 'play') openPlaylist(p); if (action === 'add') songPicker(p); if (action === 'remove') removeSongsPicker(p); if (action === 'order') orderPlaylist(p); if (action === 'rename') { const name = prompt('Novo nome:', p.name); if (safeText(name)) { p.name = safeText(name); await put('playlists', p); renderPlaylists(); } } if (action === 'delete' && confirm(`Excluir a playlist “${p.name}”? As músicas serão mantidas.`)) { await remove('playlists', p.id); state.playlists = state.playlists.filter((x) => x.id !== p.id); renderPlaylists(); } });
   $('#pickerDialog').addEventListener('close', () => { if ($('#pickerDialog').returnValue === 'save') savePicker(); });
   $('#persistButton').onclick = async () => { if (!navigator.storage?.persist) return alert('Este navegador não oferece solicitação de persistência.'); alert(await navigator.storage.persist() ? 'Armazenamento persistente concedido.' : 'O iOS não concedeu armazenamento persistente. Mantenha backups.'); updateStorage(); };
   $('#exportButton').onclick = () => exportBackup().catch((e) => alert(`Não foi possível exportar: ${e.message}`)); $('#restoreInput').onchange = (e) => restoreBackup(e.target.files[0]).catch((err) => alert(`Falha ao restaurar: ${err.message}`));
