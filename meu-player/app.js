@@ -1,4 +1,4 @@
-const APP_VERSION = '1.1.1';
+const APP_VERSION = '1.1.2';
 const DB_NAME = 'meu-player-db';
 const DB_VERSION = 1;
 const audio = document.querySelector('#audio');
@@ -23,9 +23,17 @@ function openDB() {
 async function storeAction(store, mode, action) {
   const db = await openDB();
   return new Promise((resolve, reject) => {
-    const tx = db.transaction(store, mode); const request = action(tx.objectStore(store));
-    request.onsuccess = () => resolve(request.result); request.onerror = () => reject(request.error);
-    tx.oncomplete = () => db.close(); tx.onabort = () => reject(tx.error);
+    let tx, request;
+    try {
+      tx = db.transaction(store, mode);
+      request = action(tx.objectStore(store));
+    } catch (error) {
+      db.close();
+      reject(error);
+      return;
+    }
+    tx.oncomplete = () => { db.close(); resolve(request.result); };
+    tx.onabort = () => { db.close(); reject(tx.error || request.error || new Error('Gravação interrompida')); };
   });
 }
 const getAll = (s) => storeAction(s, 'readonly', (o) => o.getAll());

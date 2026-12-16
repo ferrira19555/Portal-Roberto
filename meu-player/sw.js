@@ -1,4 +1,4 @@
-const CACHE = 'meu-player-shell-v4';
+const CACHE = 'meu-player-shell-v5';
 const scope = new URL(self.registration.scope);
 const entry = new URL('index.html', scope).href;
 const SHELL = [
